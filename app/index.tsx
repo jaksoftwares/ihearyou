@@ -4,7 +4,25 @@ import { Mic, MicOff, Volume2, RefreshCw } from 'lucide-react-native';
 import * as Speech from 'expo-speech';
 import { Audio } from 'expo-av';
 
-type ColorCommand = 'blue' | 'red' | null;
+type ColorCommand = 'red' | 'blue' | 'green' | 'yellow' | 'purple' | 'orange' | 'pink' | 'black' | 'white' | null;
+
+interface ColorInfo {
+  name: string;
+  color: string;
+  textColor: string;
+}
+
+const COLORS: Record<Exclude<ColorCommand, null>, ColorInfo> = {
+  red: { name: 'red', color: '#F44336', textColor: '#FFFFFF' },
+  blue: { name: 'blue', color: '#2196F3', textColor: '#FFFFFF' },
+  green: { name: 'green', color: '#4CAF50', textColor: '#FFFFFF' },
+  yellow: { name: 'yellow', color: '#FFEB3B', textColor: '#333333' },
+  purple: { name: 'purple', color: '#9C27B0', textColor: '#FFFFFF' },
+  orange: { name: 'orange', color: '#FF9800', textColor: '#FFFFFF' },
+  pink: { name: 'pink', color: '#E91E63', textColor: '#FFFFFF' },
+  black: { name: 'black', color: '#1A1A1A', textColor: '#FFFFFF' },
+  white: { name: 'white', color: '#FFFFFF', textColor: '#333333' },
+};
 
 // Web Speech API type declarations
 declare global {
@@ -91,15 +109,23 @@ export default function IHearYou() {
         const cleanText = finalTranscript.toLowerCase().trim();
         addLog(`Final clean text: "${cleanText}"`);
         
-        if (cleanText.includes('blue')) {
-          addLog('Processing "blue" command');
-          handleColorCommand('blue');
-        } else if (cleanText.includes('red')) {
-          addLog('Processing "red" command');
-          handleColorCommand('red');
+        // Check for all color names
+        const colorNames: string[] = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'black', 'white'];
+        let foundColor: ColorCommand = null;
+        
+        for (const color of colorNames) {
+          if (cleanText.includes(color)) {
+            foundColor = color as ColorCommand;
+            break;
+          }
+        }
+        
+        if (foundColor) {
+          addLog(`Processing "${foundColor}" command`);
+          handleColorCommand(foundColor);
         } else {
           addLog(`Unrecognized command: "${cleanText}"`);
-          setError(`I heard "${cleanText}" but didn't understand. Please say "blue" or "red".`);
+          setError(`I heard "${cleanText}" but didn't understand. Please say a color name.`);
         }
       }
     };
@@ -170,8 +196,8 @@ export default function IHearYou() {
     setRecognizedText('');
     setError(null);
     
-    const message =
-      color === 'blue' ? 'Here is the blue screen' : 'Here is the red screen';
+    const colorName = color ? COLORS[color].name : 'default';
+    const message = `Here is the ${colorName} screen`;
     addLog(`Speaking message: "${message}"`);
     
     try {
@@ -334,13 +360,11 @@ export default function IHearYou() {
   };
 
   const getBackgroundColor = () => {
-    if (currentColor === 'blue') return '#2196F3';
-    if (currentColor === 'red') return '#F44336';
-    return '#FFFFFF';
+    return currentColor ? COLORS[currentColor].color : '#FFFFFF';
   };
 
   const getTextColor = () => {
-    return currentColor ? '#FFFFFF' : '#333333';
+    return currentColor ? COLORS[currentColor].textColor : '#333333';
   };
 
   const getSecondaryTextColor = () => {
@@ -356,11 +380,11 @@ export default function IHearYou() {
 
       {currentColor ? (
         <View style={styles.colorDisplay}>
-          <Volume2 size={48} color={getTextColor()} strokeWidth={2} />
-          <Text style={[styles.colorText, { color: getTextColor() }]}>
-            {currentColor === 'blue' ? 'Blue Screen' : 'Red Screen'}
+          <Volume2 size={48} color={COLORS[currentColor].textColor} strokeWidth={2} />
+          <Text style={[styles.colorText, { color: COLORS[currentColor].textColor }]}>
+            {COLORS[currentColor].name.charAt(0).toUpperCase() + COLORS[currentColor].name.slice(1)} Screen
           </Text>
-          <Text style={[styles.colorSubtext, { color: getSecondaryTextColor() }]}>
+          <Text style={[styles.colorSubtext, { color: 'rgba(255,255,255,0.8)' }]}>
             Screen changed successfully
           </Text>
         </View>
@@ -372,7 +396,7 @@ export default function IHearYou() {
               1. Tap the microphone button below
             </Text>
             <Text style={styles.instructionsText}>
-              2. Say "Blue" or "Red"
+              2. Say any color name (red, blue, green, yellow, purple, orange, pink, black, white)
             </Text>
             <Text style={styles.instructionsText}>
               3. Watch and listen to the response
@@ -395,22 +419,26 @@ export default function IHearYou() {
           {/* Color buttons for mobile devices without web speech */}
           {(Platform.OS === 'android' || Platform.OS === 'ios') && !isListening && !isProcessing && (
             <View style={styles.fallbackButtonsContainer}>
-              <Text style={styles.fallbackTitle}>Quick actions:</Text>
-              <View style={styles.fallbackButtonsRow}>
-                <TouchableOpacity
-                  style={[styles.fallbackButton, { backgroundColor: '#2196F3' }]}
-                  onPress={() => handleColorCommand('blue')}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.fallbackButtonText}>Blue</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.fallbackButton, { backgroundColor: '#F44336' }]}
-                  onPress={() => handleColorCommand('red')}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.fallbackButtonText}>Red</Text>
-                </TouchableOpacity>
+              <Text style={styles.fallbackTitle}>Quick color selection:</Text>
+              <View style={styles.fallbackButtonsGrid}>
+                {(['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'black'] as const).map((color) => (
+                  <TouchableOpacity
+                    key={color}
+                    style={[
+                      styles.fallbackButton,
+                      { backgroundColor: COLORS[color].color },
+                    ]}
+                    onPress={() => handleColorCommand(color)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[
+                      styles.fallbackButtonText,
+                      color === 'yellow' && styles.fallbackButtonTextDark,
+                    ]}>
+                      {color.charAt(0).toUpperCase() + color.slice(1)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
           )}
@@ -419,7 +447,7 @@ export default function IHearYou() {
             <Text style={styles.tipsTitle}>Tips</Text>
             <Text style={styles.tipsText}>Allow microphone access when prompted</Text>
             <Text style={styles.tipsText}>Speak clearly and at normal volume</Text>
-            <Text style={styles.tipsText}>Say "blue" or "red" clearly</Text>
+            <Text style={styles.tipsText}>Say a color name clearly</Text>
             {Platform.OS !== 'web' && (
               <Text style={[styles.tipsText, { marginTop: 8, fontStyle: 'italic', opacity: 0.7 }]}>
                 For best results, use Chrome browser on Android
@@ -740,16 +768,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
+  fallbackButtonsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+  },
   fallbackButton: {
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-    borderRadius: 12,
-    minWidth: 80,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    minWidth: 65,
     alignItems: 'center',
   },
   fallbackButtonText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
+  },
+  fallbackButtonTextDark: {
+    color: '#333333',
   },
 });
